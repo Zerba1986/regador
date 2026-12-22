@@ -69,6 +69,17 @@ button:hover{filter:brightness(1.08)}
 #msg{min-height:1.4em;font-size:.9rem;color:var(--off);margin:0 0 12px}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .vaso{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.amb{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px}
+.amb h2{font-size:1.05rem;margin:0 0 10px}
+.ambgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.amb .rot{margin:0;font-size:.85rem;color:var(--muted)}
+.amb .val{margin:2px 0 0;font-size:2rem;font-weight:800;line-height:1.1}
+.amb .u{font-size:1rem;font-weight:600;color:var(--muted)}
+.amb .mm{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
+.amb .mm b{color:var(--ink)}
+.amb .rodape{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+.amb .rodape .nota{margin:0}
+.amb.velho .val{opacity:.45}
 .vaso h2{font-size:1.05rem;margin:0 0 10px}
 .nome{display:block;width:100%;font:inherit;font-weight:700;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-7px;cursor:text;text-overflow:ellipsis}
 .nome:hover{border-color:var(--line)}
@@ -155,6 +166,23 @@ input[type=range]{width:100%;accent-color:var(--leaf)}
     <p class="nota" style="margin-top:10px">Os sensores usam só pinos ADC1, porque o ADC2 não funciona com o Wi-Fi ligado. Os relés usam pinos que ficam estáveis na partida. Ao aplicar, o ESP32 desliga todas as bombas.</p>
   </details>
 
+  <section id="amb" class="amb velho" aria-label="Ambiente">
+    <h2>Ambiente</h2>
+    <div class="ambgrid">
+      <div><p class="rot">Temperatura</p>
+        <p class="val"><span id="aT">--</span> <span class="u">°C</span></p>
+        <p class="mm">Mín <b id="aTmin">--</b> · Máx <b id="aTmax">--</b> °C</p></div>
+      <div><p class="rot">Umidade do ar</p>
+        <p class="val"><span id="aU">--</span> <span class="u">%</span></p>
+        <p class="mm">Mín <b id="aUmin">--</b> · Máx <b id="aUmax">--</b> %</p></div>
+    </div>
+    <div class="rodape">
+      <p class="nota" id="aInfo">sem leitura</p>
+      <button type="button" class="sec" id="aZera">Zerar mín/máx</button>
+    </div>
+    <p class="nota" style="margin-top:6px">Mín e máx valem desde que você abriu a página ou zerou. Ao recarregar, recomeçam.</p>
+  </section>
+
   <section id="grade" class="grade"></section>
   </div>
 
@@ -206,6 +234,37 @@ function setEsp(ok){
   const e=$("#stEsp"); e.className = ok ? "on" : "off"; e.textContent = ok ? "ESP32 online" : "ESP32 offline";
   espOnline = ok; document.querySelectorAll(".vaso").forEach(bomba);
 }
+
+// Ambiente (sensor DHT do ESP32): valor atual e mínima/máxima desde que a página abriu
+const AMB_VELHO_MS = 60000;
+const amb = { t: null, u: null, tmin: null, tmax: null, umin: null, umax: null, quando: 0 };
+const fa = (n, d) => n === null ? "--" : n.toFixed(d).replace(".", ",");
+function mostraAmb(){
+  $("#aT").textContent = fa(amb.t, 1); $("#aU").textContent = fa(amb.u, 0);
+  $("#aTmin").textContent = fa(amb.tmin, 1); $("#aTmax").textContent = fa(amb.tmax, 1);
+  $("#aUmin").textContent = fa(amb.umin, 0); $("#aUmax").textContent = fa(amb.umax, 0);
+}
+function idadeAmb(){
+  const box = $("#amb");
+  if(!amb.quando){ box.classList.add("velho"); $("#aInfo").textContent = "sem leitura"; return; }
+  const s = Math.round((Date.now() - amb.quando) / 1000), velho = s * 1000 > AMB_VELHO_MS;
+  box.classList.toggle("velho", velho);
+  $("#aInfo").textContent = velho ? `sem leitura há ${s < 3600 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"}` : s < 15 ? "ao vivo" : `ao vivo, há ${s} s`;
+}
+function recebeAmb(tipo, n){
+  if(isNaN(n)) return;
+  if(tipo === "temperatura"){
+    if(n < -40 || n > 80) return;
+    amb.t = n; amb.tmin = amb.tmin === null ? n : Math.min(amb.tmin, n); amb.tmax = amb.tmax === null ? n : Math.max(amb.tmax, n);
+  } else {
+    if(n < 0 || n > 100) return;
+    amb.u = n; amb.umin = amb.umin === null ? n : Math.min(amb.umin, n); amb.umax = amb.umax === null ? n : Math.max(amb.umax, n);
+  }
+  amb.quando = Date.now(); mostraAmb(); idadeAmb();
+}
+$("#aZera").addEventListener("click", () => {
+  amb.tmin = amb.tmax = amb.t; amb.umin = amb.umax = amb.u; mostraAmb();
+});
 
 function criaCard(i){
   {
@@ -446,6 +505,8 @@ function onMsg(topic, buf){
     $("#hwRes").textContent = txt.trim().startsWith("ok") ? "O ESP32 aplicou a configuração." : "O ESP32 recusou: " + txt;
     return;
   }
+  const ma = t.match(/^ambiente\/(temperatura|umidade)$/);
+  if(ma){ recebeAmb(ma[1], txt.trim() === "" ? NaN : Number(txt)); return; }
   const m = t.match(/^vaso(\d+)\/(tensao|liga_em|desliga_em|estado|modo|tempo_max|nome)$/); if(!m) return;
   const c = $("#v"+m[1]); if(!c) return;
   if(m[2] === "tensao"){
@@ -493,6 +554,7 @@ function idade(c){
   c.querySelector(".info").textContent = velho ? `sem leitura há ${t}` : s < 4 ? "ao vivo" : `ao vivo, há ${t}`;
 }
 setInterval(() => document.querySelectorAll(".vaso").forEach(c => { idade(c); if(c.dataset.t0) bomba(c); }), 1000);
+setInterval(idadeAmb, 1000);
 // O broker leva cerca de 45 s para avisar que o ESP32 caiu; a página percebe antes, pela falta de leituras
 setInterval(() => {
   if(espOnline && Date.now() - ultimoSinal > SILENCIO_MS){
