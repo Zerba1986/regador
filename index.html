@@ -77,8 +77,6 @@ button:hover{filter:brightness(1.08)}
 .amb .u{font-size:1rem;font-weight:600;color:var(--muted)}
 .amb .mm{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
 .amb .mm b{color:var(--ink)}
-.amb .rodape{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
-.amb .rodape .nota{margin:0}
 .amb.velho .val{opacity:.45}
 .vaso h2{font-size:1.05rem;margin:0 0 10px}
 .nome{display:block;width:100%;font:inherit;font-weight:700;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-7px;cursor:text;text-overflow:ellipsis}
@@ -176,11 +174,7 @@ input[type=range]{width:100%;accent-color:var(--leaf)}
         <p class="val"><span id="aU">--</span> <span class="u">%</span></p>
         <p class="mm">Mín <b id="aUmin">--</b> · Máx <b id="aUmax">--</b> %</p></div>
     </div>
-    <div class="rodape">
-      <p class="nota" id="aInfo">sem leitura</p>
-      <button type="button" class="sec" id="aZera">Zerar mín/máx</button>
-    </div>
-    <p class="nota" style="margin-top:6px">Mín e máx valem desde que você abriu a página ou zerou. Ao recarregar, recomeçam.</p>
+    <p class="nota" id="aInfo" style="margin-top:12px">sem leitura</p>
   </section>
 
   <section id="grade" class="grade"></section>
@@ -262,9 +256,6 @@ function recebeAmb(tipo, n){
   }
   amb.quando = Date.now(); mostraAmb(); idadeAmb();
 }
-$("#aZera").addEventListener("click", () => {
-  amb.tmin = amb.tmax = amb.t; amb.umin = amb.umax = amb.u; mostraAmb();
-});
 
 function criaCard(i){
   {
