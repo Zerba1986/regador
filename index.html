@@ -70,6 +70,10 @@ button:hover{filter:brightness(1.08)}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .vaso{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
 .vaso h2{font-size:1.05rem;margin:0 0 10px}
+.nome{display:block;width:100%;font:inherit;font-weight:700;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-7px;cursor:text;text-overflow:ellipsis}
+.nome:hover{border-color:var(--line)}
+.nome:focus{border-color:var(--water);background:var(--bg)}
+.nome::placeholder{color:var(--ink);opacity:1}
 .corpo{display:flex;gap:16px;align-items:flex-end}
 .pote{position:relative;width:84px;height:140px;flex:none;border:3px solid var(--soil);border-top-width:0;border-radius:0 0 24px 24px;background:var(--bg);overflow:hidden}
 .agua{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--water);transition:height .6s ease}
@@ -206,7 +210,7 @@ function criaCard(i){
     const c = document.createElement("article");
     c.className = "vaso"; c.id = "v"+i; c.dataset.regando = "";
     c.innerHTML = `
-      <h2>Vaso ${i}</h2>
+      <h2><input class="nome" type="text" maxlength="24" placeholder="Vaso ${i}" title="Clique para dar um nome ao vaso" aria-label="Nome do vaso ${i}" autocomplete="off"></h2>
       <div class="corpo">
         <div class="pote" role="img" aria-label="Nível de umidade do vaso ${i}"><div class="agua"></div><div class="marca liga"></div><div class="marca desl"></div></div>
         <div>
@@ -230,6 +234,9 @@ function criaCard(i){
       </label>
       <div class="acoes"><button type="button">Regar agora</button></div>
       <p class="nota" style="margin:8px 0 0">O ESP32 desliga a bomba sozinho ao atingir o limite de parada, mesmo com a página fechada. Ele também desliga ao passar do tempo máximo, no automático e no manual, e avisa "Rega interrompida por segurança". O tempo vale a partir da próxima rega.</p>`;
+    const nm = c.querySelector(".nome");
+    nm.addEventListener("keydown", e => { if(e.key === "Enter") nm.blur(); });
+    nm.addEventListener("change", () => { nm.value = nm.value.trim(); pub(`vaso${i}/nome`, nm.value, true); rotulosHw(); });
     const rl = c.querySelector(".rliga"), rd = c.querySelector(".rdesl"), outs = c.querySelectorAll("output");
     const mostra = () => { outs[0].textContent = fv(rl.value); outs[1].textContent = fv(rd.value); marca(c); };
     const gap = (x, o) => {
@@ -303,14 +310,17 @@ function marca(c){
   c.querySelector(".zona").textContent = z;
 }
 
+const nomeDe = n => { const e = document.querySelector(`#v${n} .nome`); return (e && e.value.trim()) || `Vaso ${n}`; };
+function rotulosHw(){ document.querySelectorAll(".hwrow").forEach((r, k) => { r.querySelector("strong").textContent = nomeDe(k + 1); }); }
 const opts = l => l.map(p => `<option value="${p}">GPIO ${p}</option>`).join("");
 function criaHwRow(i){
   {
     const r = document.createElement("div"); r.className = "hwrow";
-    r.innerHTML = `<strong>Vaso ${i+1}</strong>
+    r.innerHTML = `<strong></strong>
       <label>Sensor ${i+1}<select class="hs">${opts(SENSORES)}</select></label>
       <label>Relé ${i+1}<select class="hr">${opts(RELES)}</select></label>
       <label class="chk"><input type="checkbox" class="hb" checked> Relé liga em nível baixo</label>`;
+    r.querySelector("strong").textContent = nomeDe(i + 1);
     r.querySelector(".hs").value = SENSORES[i];
     r.querySelector(".hr").value = RELES[i];
     return r;
@@ -430,7 +440,7 @@ function onMsg(topic, buf){
     $("#hwRes").textContent = txt.trim().startsWith("ok") ? "O ESP32 aplicou a configuração." : "O ESP32 recusou: " + txt;
     return;
   }
-  const m = t.match(/^vaso(\d+)\/(tensao|liga_em|desliga_em|estado|modo|tempo_max)$/); if(!m) return;
+  const m = t.match(/^vaso(\d+)\/(tensao|liga_em|desliga_em|estado|modo|tempo_max|nome)$/); if(!m) return;
   const c = $("#v"+m[1]); if(!c) return;
   if(m[2] === "tensao"){
     let v; try { const o = JSON.parse(txt); v = (typeof o === "object" && o) ? (o.valor ?? o.tensao) : o; } catch { v = txt; }
@@ -451,6 +461,10 @@ function onMsg(topic, buf){
     if(st === "regando"){ if(antes !== "1") c.dataset.t0 = (antes === "0" || esperava) ? Date.now() : ""; }
     else delete c.dataset.t0;
     bomba(c);
+  } else if(m[2] === "nome"){
+    const e = c.querySelector(".nome");
+    if(document.activeElement !== e) e.value = txt.trim().slice(0, 24);     // vazio = volta para "Vaso N"
+    rotulosHw();
   } else if(m[2] === "tempo_max"){
     const n = Math.round(Number(txt)); if(!(n >= 1 && n <= 30)) return;
     const rt = c.querySelector(".rtempo"); rt.value = n; c.querySelectorAll("output")[2].textContent = n;
