@@ -202,7 +202,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
     </div>
     <div class="status" role="status">
       <span id="stBroker" class="off">Broker</span>
-      <span id="stEsp">ESP32</span>
+      <span id="stEsp">Regador</span>
     </div>
   </header>
 
@@ -228,13 +228,13 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
   </details>
 
   <details id="hwBox">
-    <summary>Hardware: pinos do ESP32</summary>
+    <summary>Hardware: pinos do regador</summary>
     <div id="hwRows"></div>
     <div class="hwbar">
-      <button type="button" id="hwSend">Enviar para o ESP32</button>
+      <button type="button" id="hwSend">Enviar para o regador</button>
       <span id="hwRes" role="status"></span>
     </div>
-    <p class="nota" style="margin-top:10px">Os sensores usam só pinos ADC1, porque o ADC2 não funciona com o Wi-Fi ligado. Os relés usam pinos que ficam estáveis na partida. Ao aplicar, o ESP32 desliga todas as bombas.</p>
+    <p class="nota" style="margin-top:10px">Os sensores usam só pinos ADC1, porque o ADC2 não funciona com o Wi-Fi ligado. Os relés usam pinos que ficam estáveis na partida. Ao aplicar, o regador desliga todas as bombas.</p>
   </details>
 
   <section id="amb" class="amb velho" aria-label="Ambiente">
@@ -278,7 +278,7 @@ const DEFAULTS = {host:"", port:0, user:"", pass:"", base:"minha_casa/jardim/esp
 function portaPadrao(h){ return /hivemq\.cloud\s*$/i.test(h) ? 8884 : 8084; }
 function limpaHost(h){ return h.trim().replace(/^[a-z]+:\/\//i, "").replace(/[\/:].*$/, ""); }
 let cfg = loadCfg(), client = null, hwPendente = false;
-const SILENCIO_MS = 20000;                      // sem leitura do ESP32 por este tempo: marca offline
+const SILENCIO_MS = 20000;                      // sem leitura do regador por este tempo: marca offline
 let ultimoSinal = Date.now(), offPorSilencio = false;
 let espOnline = false, conectado = false, pausado = false, filtroTxt = [], filtroDir = "todas";
 const LOG_MAX = 300;
@@ -298,11 +298,11 @@ function saveCfg(){ try { localStorage.setItem("regador", JSON.stringify(cfg)); 
 function setMsg(t){ $("#msg").textContent = t || ""; }
 function setBroker(ok){ const e=$("#stBroker"); e.className = ok ? "on" : "off"; e.textContent = ok ? "Broker conectado" : "Broker desconectado"; }
 function setEsp(ok){
-  const e=$("#stEsp"); e.className = ok ? "on" : "off"; e.textContent = ok ? "ESP32 online" : "ESP32 offline";
+  const e=$("#stEsp"); e.className = ok ? "on" : "off"; e.textContent = ok ? "Regador online" : "Regador offline";
   espOnline = ok; document.querySelectorAll(".vaso").forEach(bomba);
 }
 
-// Ambiente (sensor DHT do ESP32): valor atual e mínima/máxima desde que a página abriu
+// Ambiente (sensor DHT do regador): valor atual e mínima/máxima desde que a página abriu
 const AMB_VELHO_MS = 60000;
 const amb = { t: null, u: null, tmin: null, tmax: null, umin: null, umax: null, quando: 0 };
 const fa = (n, d) => n === null ? "--" : n.toFixed(d).replace(".", ",");
@@ -361,7 +361,7 @@ function criaCard(i){
       </label>
       </div>
       <div class="acoes"><button type="button">Regar agora</button></div>
-      <p class="nota">O ESP32 desliga a bomba sozinho ao atingir o limite de parada, mesmo com a página fechada. Ele também desliga ao passar do tempo máximo, no automático e no manual, e avisa "Rega interrompida por segurança". O tempo vale a partir da próxima rega.</p>`;
+      <p class="nota">O regador desliga a bomba sozinho ao atingir o limite de parada, mesmo com a página fechada. Ele também desliga ao passar do tempo máximo, no automático e no manual, e avisa "Rega interrompida por segurança". O tempo vale a partir da próxima rega.</p>`;
     const nm = c.querySelector(".nome");
     nm.addEventListener("keydown", e => { if(e.key === "Enter") nm.blur(); });
     nm.addEventListener("change", () => { nm.value = nm.value.trim(); pub(`vaso${i}/nome`, nm.value, true); rotulosHw(); });
@@ -385,7 +385,7 @@ function criaCard(i){
     rt.addEventListener("change", () => pub(`vaso${i}/tempo_max`, String(Math.round(Number(rt.value))), true));
     c.querySelector(".modo input").addEventListener("change", e => pub(`vaso${i}/modo`, e.target.checked ? "auto" : "manual", true));
     c.querySelector(".acoes button").addEventListener("click", () => {
-      if(!espOnline){ setMsg("ESP32 offline: comando não enviado."); log("sys", "comando", `Não enviado, ESP32 offline: vaso${i}/regar`, false, null, true); return; }
+      if(!espOnline){ setMsg("Regador offline: comando não enviado."); log("sys", "comando", `Não enviado, regador offline: vaso${i}/regar`, false, null, true); return; }
       if(!client || !client.connected) { pub(`vaso${i}/regar`, "on", false); return; }
       const cmd = c.dataset.regando === "1" ? "off" : "on";
       pub(`vaso${i}/regar`, cmd, false);
@@ -393,7 +393,7 @@ function criaCard(i){
       clearTimeout(c.tmo);
       c.tmo = setTimeout(() => {
         delete c.dataset.pend; c.dataset.semConf = "1"; bomba(c);
-        log("sys", "comando", `Sem confirmação do ESP32 em 6 s: vaso${i}/regar = ${cmd}`, false, null, true);
+        log("sys", "comando", `Sem confirmação do regador em 6 s: vaso${i}/regar = ${cmd}`, false, null, true);
       }, 6000);
     });
     marca(c); bomba(c);
@@ -404,9 +404,9 @@ function criaCard(i){
 function bomba(c){
   const e = c.querySelector(".estado"), btn = c.querySelector(".acoes button"), r = c.dataset.regando;
   let txt, cls = "";
-  if(!espOnline){ txt = "ESP32 offline: estado da bomba desconhecido"; cls = "erro"; }
-  else if(c.dataset.pend){ txt = (c.dataset.pend === "on" ? "Ligar" : "Desligar") + " enviado, aguardando o ESP32..."; cls = "aguarda"; }
-  else if(c.dataset.semConf === "1"){ txt = "O ESP32 não confirmou o comando"; cls = "erro"; }
+  if(!espOnline){ txt = "Regador offline: estado da bomba desconhecido"; cls = "erro"; }
+  else if(c.dataset.pend){ txt = (c.dataset.pend === "on" ? "Ligar" : "Desligar") + " enviado, aguardando o regador..."; cls = "aguarda"; }
+  else if(c.dataset.semConf === "1"){ txt = "O regador não confirmou o comando"; cls = "erro"; }
   else if(c.dataset.falha === "1"){ txt = "Rega interrompida por segurança"; cls = "erro"; }
   else if(c.dataset.aviso === "recusado"){ txt = "Rega não iniciada: a terra já está acima do limite de parada"; cls = "erro"; }
   else if(r === "1"){
@@ -464,11 +464,11 @@ $("#hwSend").addEventListener("click", () => {
   if(dup(vasos.map(v => v.sensor)) || dup(vasos.map(v => v.rele))){
     $("#hwRes").textContent = "Há pinos repetidos. Cada vaso precisa de um sensor e um relé diferentes."; return;
   }
-  if(!confirm("Aplicar? O ESP32 desliga todas as bombas e passa a usar estes pinos.")) return;
+  if(!confirm("Aplicar? O regador desliga todas as bombas e passa a usar estes pinos.")) return;
   if(!client || !client.connected){ setMsg("Sem conexão com o broker."); return; }
   hwPendente = false;
   pub("config/hardware", JSON.stringify({vasos}), true);
-  $("#hwRes").textContent = "Enviado. Aguardando resposta do ESP32...";
+  $("#hwRes").textContent = "Enviado. Aguardando resposta do regador...";
 });
 
 function ajustaVasos(){
@@ -491,7 +491,7 @@ function mudaVasos(n){
   const cresceu = n > cfg.vasos;
   cfg.vasos = n; saveCfg(); ajustaVasos();
   hwPendente = true;
-  $("#hwRes").textContent = "Número de vasos alterado. Clique em Enviar para o ESP32 para aplicar no hardware.";
+  $("#hwRes").textContent = "Número de vasos alterado. Clique em Enviar para o regador para aplicar no hardware.";
   $("#hwBox").open = true;
   if(cresceu) reassina();
 }
@@ -549,9 +549,9 @@ function onMsg(topic, buf){
   if(!topic.startsWith(cfg.base + "/")) return;
   const t = topic.slice(cfg.base.length + 1), txt = buf.toString();
   if(t === "status"){ const on = txt.trim() === "online"; offPorSilencio = false; if(on) ultimoSinal = Date.now(); setEsp(on); return; }
-  if(/^vaso\d+\/tensao$/.test(t)){                 // leitura ao vivo = o ESP32 está vivo
+  if(/^vaso\d+\/tensao$/.test(t)){                 // leitura ao vivo = o regador está vivo
     ultimoSinal = Date.now();
-    if(!espOnline && offPorSilencio){ offPorSilencio = false; setEsp(true); log("sys", "conexão", "ESP32 voltou a enviar leituras", false, null); }
+    if(!espOnline && offPorSilencio){ offPorSilencio = false; setEsp(true); log("sys", "conexão", "Regador voltou a enviar leituras", false, null); }
   }
   if(t === "config/hardware"){
     if(hwPendente) return;
@@ -571,7 +571,7 @@ function onMsg(topic, buf){
     return;
   }
   if(t === "config/hardware/resultado"){
-    $("#hwRes").textContent = txt.trim().startsWith("ok") ? "O ESP32 aplicou a configuração." : "O ESP32 recusou: " + txt;
+    $("#hwRes").textContent = txt.trim().startsWith("ok") ? "O regador aplicou a configuração." : "O regador recusou: " + txt;
     return;
   }
   const ma = t.match(/^ambiente\/(temperatura|umidade)$/);
@@ -624,11 +624,11 @@ function idade(c){
 }
 setInterval(() => document.querySelectorAll(".vaso").forEach(c => { idade(c); if(c.dataset.t0) bomba(c); }), 1000);
 setInterval(idadeAmb, 1000);
-// O broker leva cerca de 45 s para avisar que o ESP32 caiu; a página percebe antes, pela falta de leituras
+// O broker leva cerca de 45 s para avisar que o regador caiu; a página percebe antes, pela falta de leituras
 setInterval(() => {
   if(espOnline && Date.now() - ultimoSinal > SILENCIO_MS){
     offPorSilencio = true; setEsp(false);
-    log("sys", "conexão", `ESP32 sem enviar leituras há ${SILENCIO_MS / 1000} s: marcado offline`, false, null, true);
+    log("sys", "conexão", `Regador sem enviar leituras há ${SILENCIO_MS / 1000} s: marcado offline`, false, null, true);
   }
 }, 1000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) ultimoSinal = Date.now(); });   // aba voltou do segundo plano
