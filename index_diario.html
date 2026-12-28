@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Regador de plantas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e4ebe3; --surface:#fbfcfa; --raise:#eff4ee; --ink:#12281d; --muted:#53695a; --line:#cbd8cb; --line2:#aebfae;
+  --leaf:#1b7a44; --water:#17699f; --dry:#ad5a08; --soil:#7a5638; --ok:#1b7a44; --off:#b3382c;
+  --water-a:#1a7bbd; --water-b:#0f5a8c;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0c1410; --surface:#15201a; --raise:#1c2a22; --ink:#e4ede6; --muted:#93a99a; --line:#273a2e; --line2:#3a5042;
+    --leaf:#62c78c; --water:#63b2ec; --dry:#eba95c; --soil:#9a7355; --ok:#62c78c; --off:#f08a7e;
+    --water-a:#4aa3e3; --water-b:#2b7fbb; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45;
+  -webkit-tap-highlight-color:transparent;
+  padding:0 max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:1040px;margin:0 auto}
+[hidden]{display:none!important}
+button,input,select{font:inherit;touch-action:manipulation}
+code{font-size:.9em}
+
+/* ---------- topo fixo: título, estado e abas ---------- */
+.topo{position:sticky;top:0;z-index:10;margin:0 calc(-1 * max(16px,env(safe-area-inset-left))) 18px;
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
+  background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+h1{display:flex;align-items:center;gap:9px;flex:1 1 auto;font-size:1.25rem;font-weight:800;margin:0;letter-spacing:-.015em}
+h1 svg{flex:none;width:26px;height:26px;color:var(--leaf)}
+.status{display:flex;gap:6px;margin-left:auto}
+.status span{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;background:var(--surface);border:1px solid var(--line);
+  font-size:.8rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.status span::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--muted)}
+.status .on{color:var(--ink)} .status .on::before{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.status .off{color:var(--ink)} .status .off::before{background:var(--off)}
+.passo{display:flex;align-items:center;gap:4px;font-size:.85rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.passo>span{padding:0 6px 0 10px;font-weight:600}
+.passo button{width:38px;height:38px;min-height:0;padding:0;border-radius:9px;background:var(--raise);color:var(--ink);font-size:1.2rem;line-height:1}
+.passo button:disabled{opacity:.35}
+.passo output{min-width:1.6em;text-align:center;font-weight:800;color:var(--ink);font-size:1rem;font-variant-numeric:tabular-nums}
+@media (max-width:520px){h1{flex-basis:100%}.status{margin-left:0}.passo{margin-left:auto}}
+
+.abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--line)}
+.abas button{min-height:42px;padding:8px 14px;border-radius:10px;background:transparent;color:var(--muted);font-weight:600}
+.abas button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+
+#msg{min-height:0;font-size:.9rem;color:var(--off);margin:0 0 12px;font-weight:600}
+#msg:empty{display:none}
+
+/* ---------- botões, campos e blocos recolhíveis ---------- */
+button{min-height:44px;padding:10px 18px;border:0;border-radius:12px;background:var(--leaf);color:#fff;font-weight:700;cursor:pointer;transition:filter .12s,transform .12s}
+@media (prefers-color-scheme:dark){button{color:#07120b}}
+button:hover{filter:brightness(1.06)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:default;transform:none;filter:none}
+button.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line2)}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+label{display:flex;flex-direction:column;gap:6px;font-size:.84rem;color:var(--muted);font-weight:600}
+input[type=text],input[type=password],input[type=number],select{min-height:46px;padding:9px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);color:var(--ink);font-size:1rem;font-weight:400}
+.nota{grid-column:1/-1;font-size:.8rem;color:var(--muted);margin:0;font-weight:400}
+
+details{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;overflow:hidden}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 18px;cursor:pointer;font-weight:700;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+details[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details>:not(summary){margin-left:18px;margin-right:18px}
+details>form,details>#hwRows{margin-top:16px}
+details>.nota:last-child,details>form{margin-bottom:18px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.hwrow{display:grid;grid-template-columns:minmax(80px,.8fr) 1fr 1fr 1.4fr;gap:10px 12px;align-items:end;padding:12px 0;border-top:1px solid var(--line)}
+.hwrow:first-child{border-top:0;padding-top:0}
+.hwrow strong{align-self:center;font-weight:800;overflow-wrap:anywhere}
+.chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);min-height:46px}
+.chk input{width:22px;height:22px;accent-color:var(--leaf)}
+.hwbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:6px 18px 12px}
+#hwRes{font-size:.9rem;color:var(--muted)}
+details>.nota:last-child{margin-top:0!important}
+@media (max-width:620px){.hwrow{grid-template-columns:1fr 1fr}.hwrow strong,.hwrow .chk{grid-column:1/-1}.hwrow strong{align-self:start}}
+
+/* ---------- ambiente ---------- */
+.amb{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0 0 16px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.amb h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ambgrid{display:contents}
+.ambgrid>div{padding:14px 18px 6px}
+.ambgrid>div+div{border-left:1px solid var(--line)}
+.amb .rot{display:flex;align-items:center;gap:7px;margin:0;font-size:.82rem;font-weight:600;color:var(--muted)}
+.amb .rot svg{width:17px;height:17px;flex:none}
+.amb .val{margin:4px 0 0;font-size:2.1rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.amb .u{font-size:1rem;font-weight:600;color:var(--muted);letter-spacing:0}
+.amb .mm{white-space:nowrap;margin:6px 0 10px;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.amb .mm b{color:var(--ink);font-weight:700}
+.amb #aInfo{grid-column:1/-1;margin:0!important;padding:8px 18px;border-top:1px solid var(--line);font-size:.78rem}
+.amb.velho .val{opacity:.4}
+
+/* ---------- vasos ---------- */
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.vaso{--rail:var(--line2);background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--rail);border-radius:16px;padding:16px 18px 18px;transition:border-top-color .3s}
+.vaso.seco{--rail:var(--dry)}
+.vaso[data-regando="1"]{--rail:var(--water)}
+.vaso.velho{--rail:var(--off)}
+.vaso h2{margin:0 0 12px;font-size:1.1rem}
+input.nome{display:block;width:100%;min-height:0;font:inherit;font-weight:800;font-size:1.15rem;letter-spacing:-.01em;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:3px 8px;margin-left:-9px;width:calc(100% + 9px);cursor:text;text-overflow:ellipsis}
+input.nome:hover{border-color:var(--line2)}
+input.nome:focus{border-color:var(--water);background:var(--raise)}
+input.nome::placeholder{color:var(--ink);opacity:1}
+.corpo{display:flex;gap:18px;align-items:stretch}
+.pote{position:relative;width:92px;height:160px;flex:none;border:2px solid var(--line2);border-radius:12px 12px 30px 30px;background:var(--raise);overflow:hidden}
+.agua{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(var(--water-a),var(--water-b));transition:height .6s ease}
+.agua::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:rgba(255,255,255,.4)}
+.vaso.seco .agua{background:linear-gradient(color-mix(in srgb,var(--dry) 78%,#fff),var(--dry))}
+.marca{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--dry);z-index:1}
+.marca.desl{border-top-style:dotted;border-top-color:var(--leaf)}
+.vaso .marca{filter:drop-shadow(0 0 1px var(--surface))}
+.leitura{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.tensao{margin:0;font-size:2.7rem;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tensao .u{font-size:1.1rem;font-weight:600;color:var(--muted);letter-spacing:0}
+.vaso.velho .tensao{opacity:.4}
+.info{margin:0;font-size:.8rem;color:var(--muted)}
+.vivo{display:flex;align-items:center;gap:6px}
+.vivo::before{content:"";flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--ok)}
+.vaso.velho .vivo::before{background:var(--off)}
+.zona{align-self:flex-start;margin:6px 0 0;padding:3px 12px;border-radius:99px;background:var(--raise);border:1px solid var(--line);font-size:.82rem;font-weight:700}
+.zona:empty{display:none}
+.vaso[data-zona="seca"] .zona{background:color-mix(in srgb,var(--dry) 14%,transparent);border-color:color-mix(in srgb,var(--dry) 45%,transparent);color:var(--dry)}
+.vaso[data-zona="molhada"] .zona{background:color-mix(in srgb,var(--water) 13%,transparent);border-color:color-mix(in srgb,var(--water) 42%,transparent);color:var(--water)}
+.regas{margin:6px 0 0;font-size:.85rem;color:var(--muted)}
+.regas b{color:var(--ink);font-size:1rem;font-weight:800;font-variant-numeric:tabular-nums}
+.estado{margin:8px 0 0;font-size:.85rem;font-weight:700;color:var(--muted)}
+.estado::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.5em;background:var(--muted)}
+.estado.on{color:var(--water)} .estado.on::before{background:var(--water);box-shadow:0 0 0 3px color-mix(in srgb,var(--water) 25%,transparent)}
+.estado.aguarda{color:var(--dry)} .estado.aguarda::before{background:var(--dry)}
+.estado.erro{color:var(--off)} .estado.erro::before{background:var(--off)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:.76rem;color:var(--muted)}
+.leg i{display:inline-block;width:18px;vertical-align:middle;margin-right:5px;border-top:2px dashed var(--dry)}
+.leg i.p{border-top-style:dotted;border-top-color:var(--leaf)}
+.esc{margin:2px 0 0;font-size:.74rem;color:var(--muted)}
+.spark{display:block;width:100%;height:40px;margin-top:14px;border-bottom:1px solid var(--line)}
+.spark polyline{fill:none;stroke:var(--water);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+
+.ajustes{margin-top:14px;border-top:1px solid var(--line)}
+.modos{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:14px 0 4px;padding:4px;border-radius:14px;background:var(--line)}
+.modos label{position:relative;display:block;margin:0;color:var(--muted);font-size:.9rem;font-weight:700;cursor:pointer}
+.modos input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.modos span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;text-align:center}
+.modos input:checked+span{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.16)}
+.modos input:focus-visible+span{outline:3px solid var(--water);outline-offset:1px}
+.diaria{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+.hora{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);font-size:1rem;font-weight:700}
+input[type=time]{min-height:48px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
+.diaria .resumo{margin:8px 0 0;font-size:.85rem;color:var(--muted)}
+.diaria .ult{margin:4px 0 0;font-size:.85rem;font-weight:600;color:var(--ink)}
+.diaria .ult:empty{display:none}
+.lim{--thumb:var(--dry);margin:6px 0 0;color:var(--ink);font-weight:600;font-size:.92rem;padding-left:12px;border-left:4px solid var(--thumb);border-radius:2px}
+.lim.b{--thumb:var(--leaf)}
+.lim.t{--thumb:var(--muted)}
+.lim output{font-weight:800;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer;touch-action:pan-y;pointer-events:none}
+input[type=range]::-webkit-slider-thumb{pointer-events:auto;touch-action:pan-y}
+input[type=range]::-moz-range-thumb{pointer-events:auto}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-13px;border-radius:50%;background:var(--thumb);border:4px solid var(--surface);box-shadow:0 0 0 1px var(--thumb),0 2px 5px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--thumb);border:4px solid var(--surface);box-shadow:0 0 0 1px var(--thumb),0 2px 5px rgba(0,0,0,.3)}
+.acoes{display:flex;gap:8px;margin-top:14px}
+.acoes button{flex:1;min-height:52px;font-size:1.05rem;background:var(--water)}
+@media (prefers-color-scheme:dark){.acoes button{color:#06131d}}
+.acoes button.parar{background:var(--off)}
+.vaso .nota{margin:12px 0 0;font-size:.76rem;line-height:1.4}
+
+/* ---------- monitor MQTT ---------- */
+.mon{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.mon h2{font-size:1.05rem;margin:0 0 12px}
+.linha{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.linha label{flex:1;min-width:150px}
+.linha .peq{flex:0 0 auto;min-width:0}
+.log{background:var(--bg);border:1px solid var(--line);border-radius:12px;max-height:65vh;overflow:auto;font:.78rem ui-monospace,SFMono-Regular,Menlo,monospace}
+.log:empty::before{content:"Nenhuma mensagem ainda. As recebidas e as enviadas aparecem aqui.";display:block;padding:16px;color:var(--muted);font:.9rem Figtree,system-ui,sans-serif}
+.lin{display:grid;grid-template-columns:auto auto minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);align-items:baseline}
+.lin time,.lin .pl,.lin .fl{color:var(--muted)}
+.lin b{font-weight:800}
+.lin.rx b{color:var(--water)} .lin.tx b{color:var(--leaf)}
+.lin .tp,.lin .pl{overflow-wrap:anywhere}
+.lin .fl{white-space:nowrap}
+.lin.sys b{color:var(--dry)}
+.lin.err,.lin.err b,.lin.err .pl,.lin.err time,.lin.err .fl{color:var(--off)}
+@media (max-width:640px){.lin{grid-template-columns:auto auto 1fr}.lin .pl,.lin .fl{grid-column:1/-1}.linha label{min-width:100%}.linha button{flex:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+  <header>
+    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3.5 3.6 5.5 6.4 5.5 9.2A5.5 5.5 0 0 1 12 17.7a5.5 5.5 0 0 1-5.5-5.5C6.5 9.4 8.5 6.6 12 3z"/><path d="M12 21v-3.3"/></svg>Regador de plantas</h1>
+    <div class="passo" role="group" aria-label="Número de vasos">
+      <span>Vasos</span>
+      <button type="button" id="menos" aria-label="Menos um vaso">−</button>
+      <output id="nVasos">3</output>
+      <button type="button" id="mais" aria-label="Mais um vaso">+</button>
+    </div>
+    <div class="status" role="status">
+      <span id="stBroker" class="off">Broker</span>
+      <span id="stEsp">Regador</span>
+    </div>
+  </header>
+
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button type="button" role="tab" id="abaPainel" aria-selected="true" aria-controls="vistaPainel">Painel</button>
+    <button type="button" role="tab" id="abaMonitor" aria-selected="false" aria-controls="vistaMonitor">Monitor MQTT</button>
+  </nav>
+  </div>
+  <p id="msg" role="alert"></p>
+
+  <div id="vistaPainel" role="tabpanel" aria-labelledby="abaPainel">
+  <details id="cfgBox">
+    <summary>Conexão</summary>
+    <form id="cfgForm">
+      <label>Endereço do broker (host)<input type="text" id="host" placeholder="sem https://, só o endereço" autocomplete="off" spellcheck="false" required></label>
+      <label>Porta WebSocket seguro (WSS)<input type="number" id="porta" min="1" max="65535" required></label>
+      <label>Usuário<input type="text" id="user" autocomplete="username" required></label>
+      <label>Senha<input type="password" id="pass" autocomplete="current-password" required></label>
+      <label>Tópico base<input type="text" id="base" required></label>
+      <label>&nbsp;<button type="submit">Salvar e conectar</button></label>
+      <p class="nota">Usuário e senha ficam salvos só neste navegador. Eles não vão para o código nem para o GitHub.</p>
+    </form>
+  </details>
+
+  <details id="hwBox">
+    <summary>Hardware: pinos do regador</summary>
+    <div id="hwRows"></div>
+    <div class="hwbar">
+      <button type="button" id="hwSend">Enviar para o regador</button>
+      <span id="hwRes" role="status"></span>
+    </div>
+    <p class="nota" style="margin-top:10px">Os sensores usam só pinos ADC1, porque o ADC2 não funciona com o Wi-Fi ligado. Os relés usam pinos que ficam estáveis na partida. Ao aplicar, o regador desliga todas as bombas.</p>
+  </details>
+
+  <section id="amb" class="amb velho" aria-label="Ambiente">
+    <h2>Ambiente</h2>
+    <div class="ambgrid">
+      <div><p class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>Temperatura</p>
+        <p class="val"><span id="aT">--</span> <span class="u">°C</span></p>
+        <p class="mm">Mín <b id="aTmin">--</b> &nbsp; Máx <b id="aTmax">--</b></p></div>
+      <div><p class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.800 6-11 6-11z"/></svg>Umidade do ar</p>
+        <p class="val"><span id="aU">--</span> <span class="u">%</span></p>
+        <p class="mm">Mín <b id="aUmin">--</b> &nbsp; Máx <b id="aUmax">--</b></p></div>
+    </div>
+    <p class="nota" id="aInfo" style="margin-top:12px">sem leitura</p>
+  </section>
+
+  <section id="grade" class="grade"></section>
+  </div>
+
+  <section id="vistaMonitor" role="tabpanel" aria-labelledby="abaMonitor" hidden>
+    <div class="mon">
+      <h2>Mensagens</h2>
+      <div class="linha" style="margin-bottom:10px">
+        <label>Filtrar<input type="text" id="logFiltro" placeholder="ex.: vaso1 -tensao" autocomplete="off" spellcheck="false"></label>
+        <label class="peq">Mostrar<select id="logDir"><option value="todas">Todas</option><option value="rx">Recebidas</option><option value="tx">Enviadas</option><option value="sys">Conexão</option></select></label>
+        <button type="button" class="sec" id="logPausa" aria-pressed="false">Pausar</button>
+        <button type="button" class="sec" id="logLimpa">Limpar</button>
+      </div>
+      <div id="log" class="log" role="log" aria-live="off"></div>
+      <p class="nota" style="margin:8px 0 0">Só leitura: mostra as últimas 300 mensagens recebidas e enviadas por esta página, e eventos de conexão. As mais novas ficam em cima. Linhas em vermelho indicam erro. Use <code>-palavra</code> no filtro para esconder o que contém a palavra.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const MAXV = 3.3, GAP = 0.05;
+const SENSORES = [32, 33, 34, 35, 36, 39];                       // ADC1
+const RELES = [4, 13, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27];   // saídas estáveis na partida
+const DEFAULTS = {host:"", port:0, user:"", pass:"", base:"minha_casa/jardim/esp32_01", vasos:3};
+function portaPadrao(h){ return /hivemq\.cloud\s*$/i.test(h) ? 8884 : 8084; }
+function limpaHost(h){ return h.trim().replace(/^[a-z]+:\/\//i, "").replace(/[\/:].*$/, ""); }
+let cfg = loadCfg(), client = null, hwPendente = false;
+const SILENCIO_MS = 20000;                      // sem leitura do regador por este tempo: marca offline
+let ultimoSinal = Date.now(), offPorSilencio = false;
+let espOnline = false, conectado = false, pausado = false, filtroTxt = [], filtroDir = "todas";
+const LOG_MAX = 300;
+
+const fv = x => Number(x).toFixed(2).replace(".", ",");
+const pc = v => Math.max(0, Math.min(100, v / MAXV * 100));
+
+function loadCfg(){
+  let c;
+  try { c = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("regador") || "{}")); }
+  catch { c = {...DEFAULTS}; }
+  c.vasos = Math.max(1, Math.min(6, Number(c.vasos) || 3));
+  c.port = Number(c.port) || portaPadrao(c.host);
+  return c;
+}
+function saveCfg(){ try { localStorage.setItem("regador", JSON.stringify(cfg)); } catch {} }
+function setMsg(t){ $("#msg").textContent = t || ""; }
+function setBroker(ok){ const e=$("#stBroker"); e.className = ok ? "on" : "off"; e.textContent = ok ? "Broker conectado" : "Broker desconectado"; }
+function setEsp(ok){
+  const e=$("#stEsp"); e.className = ok ? "on" : "off"; e.textContent = ok ? "Regador online" : "Regador offline";
+  espOnline = ok; document.querySelectorAll(".vaso").forEach(bomba);
+}
+
+// Ambiente (sensor DHT do regador): valor atual e mínima/máxima desde que a página abriu
+const AMB_VELHO_MS = 60000;
+const amb = { t: null, u: null, tmin: null, tmax: null, umin: null, umax: null, quando: 0 };
+const fa = (n, d) => n === null ? "--" : n.toFixed(d).replace(".", ",");
+function mostraAmb(){
+  $("#aT").textContent = fa(amb.t, 1); $("#aU").textContent = fa(amb.u, 0);
+  $("#aTmin").textContent = fa(amb.tmin, 1); $("#aTmax").textContent = fa(amb.tmax, 1);
+  $("#aUmin").textContent = fa(amb.umin, 0); $("#aUmax").textContent = fa(amb.umax, 0);
+}
+function idadeAmb(){
+  const box = $("#amb");
+  if(!amb.quando){ box.classList.add("velho"); $("#aInfo").textContent = "sem leitura"; return; }
+  const s = Math.round((Date.now() - amb.quando) / 1000), velho = s * 1000 > AMB_VELHO_MS;
+  box.classList.toggle("velho", velho);
+  $("#aInfo").textContent = velho ? `sem leitura há ${s < 3600 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"}` : s < 15 ? "ao vivo" : `ao vivo, há ${s} s`;
+}
+function recebeAmb(tipo, n){
+  if(isNaN(n)) return;
+  if(tipo === "temperatura"){
+    if(n < -40 || n > 80) return;
+    amb.t = n; amb.tmin = amb.tmin === null ? n : Math.min(amb.tmin, n); amb.tmax = amb.tmax === null ? n : Math.max(amb.tmax, n);
+  } else {
+    if(n < 0 || n > 100) return;
+    amb.u = n; amb.umin = amb.umin === null ? n : Math.min(amb.umin, n); amb.umax = amb.umax === null ? n : Math.max(amb.umax, n);
+  }
+  amb.quando = Date.now(); mostraAmb(); idadeAmb();
+}
+
+function criaCard(i){
+  {
+    const c = document.createElement("article");
+    c.className = "vaso"; c.id = "v"+i; c.dataset.regando = "";
+    c.innerHTML = `
+      <h2><input class="nome" type="text" maxlength="24" placeholder="Vaso ${i}" title="Clique para dar um nome ao vaso" aria-label="Nome do vaso ${i}" autocomplete="off"></h2>
+      <div class="corpo">
+        <div class="pote" role="img" aria-label="Nível de umidade do vaso ${i}"><div class="agua"></div><div class="marca liga"></div><div class="marca desl"></div></div>
+        <div class="leitura">
+          <p class="tensao"><span class="n">--</span> <span class="u">V</span></p>
+          <p class="info vivo">sem leitura</p>
+          <p class="zona"></p>
+          <p class="estado"></p>
+          <p class="regas">Regas hoje: <b class="nreg">--</b></p>
+        </div>
+      </div>
+      <p class="leg"><span><i></i>Começa a regar</span><span><i class="p"></i>Para de regar</span></p>
+      <p class="esc"></p>
+      <svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label="Últimas leituras de tensão"><polyline points=""/></svg>
+      <div class="ajustes">
+      <div class="modos" role="radiogroup" aria-label="Modo do vaso ${i}">
+        <label><input type="radio" name="modo${i}" value="manual" checked><span>Manual</span></label>
+        <label><input type="radio" name="modo${i}" value="auto"><span>Automático</span></label>
+        <label><input type="radio" name="modo${i}" value="diario"><span>Diário</span></label>
+      </div>
+      <div class="diaria" hidden>
+        <label class="hora"><span>Regar todo dia às</span><input type="time" class="rhora" value="07:00" aria-label="Horário da rega diária, vaso ${i}"></label>
+        <p class="resumo"></p>
+        <p class="ult"></p>
+      </div>
+      <div class="limites">
+      <label class="lim a"><span>Começar a regar em <output>2,40</output> V</span>
+        <input type="range" class="rliga" min="0" max="3.3" step="0.01" value="2.4" aria-label="Tensão para começar a regar, vaso ${i}">
+      </label>
+      <label class="lim b"><span>Parar de regar em <output>1,80</output> V</span>
+        <input type="range" class="rdesl" min="0" max="3.3" step="0.01" value="1.8" aria-label="Tensão para parar de regar, vaso ${i}">
+      </label>
+      <label class="lim t"><span><span class="ttxt">Tempo máximo da rega</span>: <output>3</output> min</span>
+        <input type="range" class="rtempo" min="1" max="30" step="1" value="3" aria-label="Tempo máximo da rega em minutos, vaso ${i}">
+      </label>
+      </div>
+      </div>
+      <div class="acoes"><button type="button">Regar agora</button></div>
+      <p class="nota">O regador desliga a bomba sozinho ao atingir o limite de parada, mesmo com a página fechada. Ele também desliga ao passar do tempo máximo, no automático e no manual, e avisa "Rega interrompida por segurança". O tempo vale a partir da próxima rega. No modo Diário, o tempo é a duração da rega: ela liga na hora marcada, uma vez por dia, e desliga ao fim do tempo, sem olhar o sensor.</p>`;
+    const nm = c.querySelector(".nome");
+    nm.addEventListener("keydown", e => { if(e.key === "Enter") nm.blur(); });
+    nm.addEventListener("change", () => { nm.value = nm.value.trim(); pub(`vaso${i}/nome`, nm.value, true); rotulosHw(); });
+    const rl = c.querySelector(".rliga"), rd = c.querySelector(".rdesl"), outs = c.querySelectorAll("output");
+    const mostra = () => { outs[0].textContent = fv(rl.value); outs[1].textContent = fv(rd.value); marca(c); };
+    const gap = (x, o) => {
+      if(Math.abs(x - o) >= GAP - 1e-9) return x;
+      let n = x >= o ? o + GAP : o - GAP;
+      if(n > MAXV || n < 0) n = x >= o ? o - GAP : o + GAP;
+      return Math.round(n * 100) / 100;
+    };
+    rl.addEventListener("input", () => { rl.value = gap(Number(rl.value), Number(rd.value)); mostra(); });
+    rd.addEventListener("input", () => { rd.value = gap(Number(rd.value), Number(rl.value)); mostra(); });
+    const envia = () => {
+      pub(`vaso${i}/liga_em`, Number(rl.value).toFixed(2), true);
+      pub(`vaso${i}/desliga_em`, Number(rd.value).toFixed(2), true);
+    };
+    rl.addEventListener("change", envia); rd.addEventListener("change", envia);
+    const rt = c.querySelector(".rtempo"), outT = c.querySelectorAll("output")[2];
+    rt.addEventListener("input", () => { outT.textContent = rt.value; });
+    rt.addEventListener("change", () => pub(`vaso${i}/tempo_max`, String(Math.round(Number(rt.value))), true));
+    c.querySelectorAll(".modos input").forEach(r => r.addEventListener("change", () => { if(r.checked){ setModo(c, r.value); pub(`vaso${i}/modo`, r.value, true); } }));
+    const rh = c.querySelector(".rhora");
+    rh.addEventListener("change", () => { if(/^\d\d:\d\d$/.test(rh.value)){ resumoDiario(c); pub(`vaso${i}/horario`, rh.value, true); } });
+    rt.addEventListener("input", () => resumoDiario(c));
+    c.querySelector(".acoes button").addEventListener("click", () => {
+      if(!espOnline){ setMsg("Regador offline: comando não enviado."); log("sys", "comando", `Não enviado, regador offline: vaso${i}/regar`, false, null, true); return; }
+      if(!client || !client.connected) { pub(`vaso${i}/regar`, "on", false); return; }
+      const cmd = c.dataset.regando === "1" ? "off" : "on";
+      pub(`vaso${i}/regar`, cmd, false);
+      c.dataset.pend = cmd; delete c.dataset.semConf; bomba(c);
+      clearTimeout(c.tmo);
+      c.tmo = setTimeout(() => {
+        delete c.dataset.pend; c.dataset.semConf = "1"; bomba(c);
+        log("sys", "comando", `Sem confirmação do regador em 6 s: vaso${i}/regar = ${cmd}`, false, null, true);
+      }, 6000);
+    });
+    marca(c); bomba(c); setModo(c, "manual");
+    return c;
+  }
+}
+
+function setModo(c, modo){
+  if(!["manual", "auto", "diario"].includes(modo)) return;
+  c.dataset.modo = modo;
+  c.querySelectorAll(".modos input").forEach(r => { r.checked = r.value === modo; });
+  const dia = modo === "diario";
+  c.querySelector(".diaria").hidden = !dia;
+  c.querySelector(".limites").querySelectorAll(".lim.a, .lim.b").forEach(e => { e.hidden = dia; });
+  c.querySelector(".ttxt").textContent = dia ? "Duração da rega" : "Tempo máximo da rega";
+  resumoDiario(c);
+}
+function resumoDiario(c){
+  const h = c.querySelector(".rhora").value, t = c.querySelector(".rtempo").value;
+  c.querySelector(".resumo").textContent = h ? `Rega todo dia às ${h} por ${t} min, mesmo com a terra molhada. Se o regador estiver sem energia na hora, rega ao voltar, até 1 hora depois.` : "";
+}
+function bomba(c){
+  const e = c.querySelector(".estado"), btn = c.querySelector(".acoes button"), r = c.dataset.regando;
+  let txt, cls = "";
+  if(!espOnline){ txt = "Regador offline: estado da bomba desconhecido"; cls = "erro"; }
+  else if(c.dataset.pend){ txt = (c.dataset.pend === "on" ? "Ligar" : "Desligar") + " enviado, aguardando o regador..."; cls = "aguarda"; }
+  else if(c.dataset.semConf === "1"){ txt = "O regador não confirmou o comando"; cls = "erro"; }
+  else if(c.dataset.falha === "1"){ txt = "Rega interrompida por segurança"; cls = "erro"; }
+  else if(c.dataset.aviso === "recusado"){ txt = "Rega não iniciada: a terra já está acima do limite de parada"; cls = "erro"; }
+  else if(r === "1"){
+    txt = "Bomba ligada"; cls = "on";
+    if(c.dataset.t0){ const s = Math.round((Date.now() - c.dataset.t0) / 1000); txt += s < 60 ? ` há ${s} s` : ` há ${Math.floor(s / 60)} min ${s % 60} s`; }
+  }
+  else if(r === "0" && c.dataset.aviso === "limite") txt = "Bomba desligada: a terra atingiu o limite";
+  else if(r === "0") txt = "Bomba desligada";
+  else txt = "Bomba: sem informação";
+  e.textContent = txt; e.className = "estado " + cls;
+  btn.textContent = (espOnline && r === "1") ? "Parar rega" : "Regar agora";
+  btn.classList.toggle("parar", espOnline && r === "1");
+  btn.disabled = !espOnline || !!c.dataset.pend;
+}
+
+function marca(c){
+  const a = Number(c.querySelector(".rliga").value), b = Number(c.querySelector(".rdesl").value), alta = a > b;
+  const pos = v => alta ? 100 - pc(v) : pc(v);   // mais úmido = tanque mais cheio
+  c.querySelector(".marca.liga").style.bottom = pos(a) + "%";
+  c.querySelector(".marca.desl").style.bottom = pos(b) + "%";
+  c.querySelector(".esc").textContent = alta ? "Escala do tanque: topo 0 V, fundo 3,3 V" : "Escala do tanque: fundo 0 V, topo 3,3 V";
+  let z = "";
+  if(c.dataset.v !== undefined){
+    const v = Number(c.dataset.v);
+    c.querySelector(".agua").style.height = pos(v) + "%";
+    const seca = alta ? v >= a : v <= a, molhada = alta ? v <= b : v >= b;
+    c.classList.toggle("seco", seca);
+    z = seca ? "Terra seca" : molhada ? "Terra molhada" : "Entre os limites";
+  }
+  c.querySelector(".zona").textContent = z;
+  c.dataset.zona = z === "Terra seca" ? "seca" : z === "Terra molhada" ? "molhada" : "";
+}
+
+const nomeDe = n => { const e = document.querySelector(`#v${n} .nome`); return (e && e.value.trim()) || `Vaso ${n}`; };
+function rotulosHw(){ document.querySelectorAll(".hwrow").forEach((r, k) => { r.querySelector("strong").textContent = nomeDe(k + 1); }); }
+const opts = l => l.map(p => `<option value="${p}">GPIO ${p}</option>`).join("");
+function criaHwRow(i){
+  {
+    const r = document.createElement("div"); r.className = "hwrow";
+    r.innerHTML = `<strong></strong>
+      <label>Sensor ${i+1}<select class="hs">${opts(SENSORES)}</select></label>
+      <label>Relé ${i+1}<select class="hr">${opts(RELES)}</select></label>
+      <label class="chk"><input type="checkbox" class="hb" checked> Relé liga em nível baixo</label>`;
+    r.querySelector("strong").textContent = nomeDe(i + 1);
+    r.querySelector(".hs").value = SENSORES[i];
+    r.querySelector(".hr").value = RELES[i];
+    return r;
+  }
+}
+$("#hwSend").addEventListener("click", () => {
+  const vasos = [...document.querySelectorAll(".hwrow")].map(r => ({
+    sensor: Number(r.querySelector(".hs").value), rele: Number(r.querySelector(".hr").value), baixo: r.querySelector(".hb").checked
+  }));
+  const dup = a => new Set(a).size !== a.length;
+  if(dup(vasos.map(v => v.sensor)) || dup(vasos.map(v => v.rele))){
+    $("#hwRes").textContent = "Há pinos repetidos. Cada vaso precisa de um sensor e um relé diferentes."; return;
+  }
+  if(!confirm("Aplicar? O regador desliga todas as bombas e passa a usar estes pinos.")) return;
+  if(!client || !client.connected){ setMsg("Sem conexão com o broker."); return; }
+  hwPendente = false;
+  pub("config/hardware", JSON.stringify({vasos}), true);
+  $("#hwRes").textContent = "Enviado. Aguardando resposta do regador...";
+});
+
+function ajustaVasos(){
+  const n = cfg.vasos, grade = $("#grade"), box = $("#hwRows");
+  while(grade.children.length > n) grade.lastElementChild.remove();
+  while(grade.children.length < n) grade.appendChild(criaCard(grade.children.length + 1));
+  while(box.children.length > n) box.lastElementChild.remove();
+  while(box.children.length < n) box.appendChild(criaHwRow(box.children.length));
+  $("#nVasos").textContent = n;
+  $("#menos").disabled = n <= 1; $("#mais").disabled = n >= 6;
+}
+function reconstroi(){ $("#grade").innerHTML = ""; $("#hwRows").innerHTML = ""; ajustaVasos(); }
+function reassina(){
+  if(!client || !client.connected) return;
+  client.unsubscribe(`${cfg.base}/#`); client.subscribe(`${cfg.base}/#`, {qos:1});   // recebe de novo os valores retained
+}
+function mudaVasos(n){
+  n = Math.max(1, Math.min(6, n));
+  if(n === cfg.vasos) return;
+  const cresceu = n > cfg.vasos;
+  cfg.vasos = n; saveCfg(); ajustaVasos();
+  hwPendente = true;
+  $("#hwRes").textContent = "Número de vasos alterado. Clique em Enviar para o regador para aplicar no hardware.";
+  $("#hwBox").open = true;
+  if(cresceu) reassina();
+}
+
+function cel(tag, cls, texto){ const e = document.createElement(tag); if(cls) e.className = cls; e.textContent = texto; return e; }
+
+function passa(el){
+  const q = el.dataset.q, dir = ["rx", "tx", "sys"].find(c => el.classList.contains(c));
+  if(filtroDir !== "todas" && filtroDir !== dir) return false;
+  return filtroTxt.every(t => t.startsWith("-") ? (t.length < 2 || !q.includes(t.slice(1))) : q.includes(t));
+}
+function log(dir, topico, payload, retain, qos, erro){
+  if(pausado) return;
+  const box = $("#log"), txt = payload.toString();
+  const el = document.createElement("div");
+  el.className = "lin " + dir + (erro ? " err" : "");
+  el.dataset.q = (topico + " " + txt).toLowerCase();
+  const seta = cel("b", "", dir === "rx" ? "↓" : dir === "tx" ? "↑" : "●");
+  seta.setAttribute("aria-label", dir === "rx" ? "recebida" : dir === "tx" ? "enviada" : "sistema");
+  el.append(cel("time", "", new Date().toLocaleTimeString("pt-BR")), seta, cel("span", "tp", topico),
+            cel("span", "pl", txt.length > 300 ? txt.slice(0, 300) + "…" : txt),
+            cel("span", "fl", dir === "sys" ? "" : (retain ? "retained, " : "") + "QoS " + (qos ?? 0)));
+  el.hidden = !passa(el);
+  box.prepend(el);
+  while(box.children.length > LOG_MAX) box.lastElementChild.remove();
+}
+function refiltra(){
+  filtroTxt = $("#logFiltro").value.toLowerCase().split(/\s+/).filter(Boolean);
+  filtroDir = $("#logDir").value;
+  document.querySelectorAll("#log .lin").forEach(el => { el.hidden = !passa(el); });
+}
+
+function mostraAba(nome){
+  const mon = nome === "monitor";
+  $("#vistaPainel").hidden = mon; $("#vistaMonitor").hidden = !mon;
+  $("#abaPainel").setAttribute("aria-selected", String(!mon));
+  $("#abaMonitor").setAttribute("aria-selected", String(mon));
+}
+
+function pub(sub, payload, retain){
+  const topico = `${cfg.base}/${sub}`;
+  if(!client || !client.connected){
+    setMsg("Sem conexão com o broker.");
+    log("sys", "envio", "Não enviado, sem conexão: " + topico, false, null, true);
+    return;
+  }
+  setMsg("");
+  client.publish(topico, String(payload), {qos:1, retain:!!retain}, err => {
+    if(err) log("sys", "envio", "Falha ao publicar em " + topico + ": " + err.message, false, null, true);
+  });
+  log("tx", topico, String(payload), !!retain, 1);
+}
+
+function onMsg(topic, buf){
+  if(!topic.startsWith(cfg.base + "/")) return;
+  const t = topic.slice(cfg.base.length + 1), txt = buf.toString();
+  if(t === "status"){ const on = txt.trim() === "online"; offPorSilencio = false; if(on) ultimoSinal = Date.now(); setEsp(on); return; }
+  if(/^vaso\d+\/tensao$/.test(t)){                 // leitura ao vivo = o regador está vivo
+    ultimoSinal = Date.now();
+    if(!espOnline && offPorSilencio){ offPorSilencio = false; setEsp(true); log("sys", "conexão", "Regador voltou a enviar leituras", false, null); }
+  }
+  if(t === "config/hardware"){
+    if(hwPendente) return;
+    try {
+      const lista = JSON.parse(txt).vasos || [];
+      if(lista.length >= 1 && lista.length <= 6 && lista.length !== cfg.vasos){
+        cfg.vasos = lista.length; saveCfg(); ajustaVasos(); reassina();
+      }
+      const rows = document.querySelectorAll(".hwrow");
+      lista.forEach((v, i) => {
+        const r = rows[i]; if(!r) return;
+        if(SENSORES.includes(v.sensor)) r.querySelector(".hs").value = v.sensor;
+        if(RELES.includes(v.rele)) r.querySelector(".hr").value = v.rele;
+        r.querySelector(".hb").checked = !!v.baixo;
+      });
+    } catch {}
+    return;
+  }
+  if(t === "config/hardware/resultado"){
+    $("#hwRes").textContent = txt.trim().startsWith("ok") ? "O regador aplicou a configuração." : "O regador recusou: " + txt;
+    return;
+  }
+  const ma = t.match(/^ambiente\/(temperatura|umidade)$/);
+  if(ma){ recebeAmb(ma[1], txt.trim() === "" ? NaN : Number(txt)); return; }
+  const m = t.match(/^vaso(\d+)\/(tensao|liga_em|desliga_em|estado|modo|tempo_max|nome|horario|ultima_rega|regas_hoje)$/); if(!m) return;
+  const c = $("#v"+m[1]); if(!c) return;
+  if(m[2] === "tensao"){
+    let v; try { const o = JSON.parse(txt); v = (typeof o === "object" && o) ? (o.valor ?? o.tensao) : o; } catch { v = txt; }
+    v = Number(v); if(isNaN(v)) return;
+    c.dataset.v = v; c.dataset.t = Date.now();
+    c.querySelector(".n").textContent = fv(v);
+    grafico(c, v); marca(c); idade(c);
+  } else if(m[2] === "liga_em" || m[2] === "desliga_em"){
+    const n = Number(txt); if(isNaN(n)) return;
+    const lig = m[2] === "liga_em", r = c.querySelector(lig ? ".rliga" : ".rdesl");
+    r.value = n; c.querySelectorAll("output")[lig ? 0 : 1].textContent = fv(r.value); marca(c);
+  } else if(m[2] === "estado"){
+    const st = txt.trim(), antes = c.dataset.regando, esperava = c.dataset.pend === "on";
+    clearTimeout(c.tmo); delete c.dataset.pend; delete c.dataset.semConf;
+    c.dataset.falha = st === "falha" ? "1" : "0";
+    c.dataset.aviso = (st === "limite" || st === "recusado") ? st : "";
+    c.dataset.regando = st === "regando" ? "1" : "0";
+    if(st === "regando"){ if(antes !== "1") c.dataset.t0 = (antes === "0" || esperava) ? Date.now() : ""; }
+    else delete c.dataset.t0;
+    bomba(c);
+  } else if(m[2] === "nome"){
+    const e = c.querySelector(".nome");
+    if(document.activeElement !== e) e.value = txt.trim().slice(0, 24);     // vazio = volta para "Vaso N"
+    rotulosHw();
+  } else if(m[2] === "tempo_max"){
+    const n = Math.round(Number(txt)); if(!(n >= 1 && n <= 30)) return;
+    const rt = c.querySelector(".rtempo"); rt.value = n; c.querySelectorAll("output")[2].textContent = n; resumoDiario(c);
+  } else if(m[2] === "modo"){
+    setModo(c, txt.trim());
+  } else if(m[2] === "horario"){
+    const e = c.querySelector(".rhora");
+    if(/^\d\d:\d\d$/.test(txt.trim()) && document.activeElement !== e){ e.value = txt.trim(); resumoDiario(c); }
+  } else if(m[2] === "regas_hoje"){
+    const e = c.querySelector(".nreg"), n = Math.round(Number(txt));
+    if(txt.trim() === "") e.textContent = "--"; else if(n >= 0) e.textContent = n;
+  } else if(m[2] === "ultima_rega"){
+    const q = txt.trim().match(/^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)$/);
+    c.querySelector(".ult").textContent = q ? `Última rega diária: ${q[2]}/${q[1]} às ${q[3]}` : "";
+  }
+}
+
+function grafico(c, v){
+  const h = c.hist = (c.hist || []).concat(v).slice(-60), dx = 100 / 59, off = 60 - h.length;
+  const alta = Number(c.querySelector(".rliga").value) > Number(c.querySelector(".rdesl").value);
+  c.querySelector(".spark polyline").setAttribute("points",
+    h.map((y, i) => `${((off + i) * dx).toFixed(1)},${(36 - (alta ? 100 - pc(y) : pc(y)) * 0.36).toFixed(1)}`).join(" "));
+}
+function idade(c){
+  if(!c.dataset.t) return;
+  const s = Math.round((Date.now() - c.dataset.t) / 1000), velho = s > 30;
+  c.classList.toggle("velho", velho);
+  const t = s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+  c.querySelector(".info").textContent = velho ? `sem leitura há ${t}` : s < 4 ? "ao vivo" : `ao vivo, há ${t}`;
+}
+setInterval(() => document.querySelectorAll(".vaso").forEach(c => { idade(c); if(c.dataset.t0) bomba(c); }), 1000);
+setInterval(idadeAmb, 1000);
+// O broker leva cerca de 45 s para avisar que o regador caiu; a página percebe antes, pela falta de leituras
+setInterval(() => {
+  if(espOnline && Date.now() - ultimoSinal > SILENCIO_MS){
+    offPorSilencio = true; setEsp(false);
+    log("sys", "conexão", `Regador sem enviar leituras há ${SILENCIO_MS / 1000} s: marcado offline`, false, null, true);
+  }
+}, 1000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) ultimoSinal = Date.now(); });   // aba voltou do segundo plano
+
+function connect(){
+  if(client){ client.end(true); client = null; }
+  setBroker(false); setEsp(false); setMsg("");
+  if(!cfg.host){ $("#cfgBox").open = true; return; }
+  client = mqtt.connect(`wss://${cfg.host}:${cfg.port}/mqtt`, {
+    username: cfg.user, password: cfg.pass,
+    clientId: "painel-" + Math.random().toString(16).slice(2, 8),
+    reconnectPeriod: 4000, connectTimeout: 10000, clean: true
+  });
+  client.on("connect", () => { ultimoSinal = Date.now(); offPorSilencio = false; conectado = true; setBroker(true); setMsg(""); client.subscribe(`${cfg.base}/#`, {qos:1}); log("sys", "conexão", "Conectado ao broker", false, null); });
+  client.on("close", () => { setBroker(false); setEsp(false); if(conectado){ conectado = false; log("sys", "conexão", "Conexão encerrada", false, null, true); } });
+  client.on("error", e => { setMsg("Erro de conexão: " + e.message + ". Confira host, porta, usuário e senha."); log("sys", "conexão", "Erro: " + e.message, false, null, true); });
+  client.on("message", (t, p, pkt) => {
+    const txt = p.toString();
+    const erro = (t.endsWith("/config/hardware/resultado") && !txt.startsWith("ok")) || (t.endsWith("/estado") && txt.trim() === "falha");
+    log("rx", t, p, pkt && pkt.retain, pkt && pkt.qos, erro);
+    onMsg(t, p);
+  });
+}
+
+$("#cfgForm").addEventListener("submit", e => {
+  e.preventDefault();
+  cfg = {
+    host: limpaHost($("#host").value), port: Number($("#porta").value) || portaPadrao($("#host").value), user: $("#user").value.trim(), pass: $("#pass").value,
+    base: $("#base").value.trim().replace(/\/+$/, ""), vasos: cfg.vasos
+  };
+  saveCfg(); reconstroi(); connect(); $("#cfgBox").open = false;
+});
+
+$("#host").value = cfg.host; $("#porta").value = cfg.port; $("#user").value = cfg.user; $("#pass").value = cfg.pass;
+$("#porta").addEventListener("input", () => { $("#porta").dataset.manual = "1"; });
+$("#host").addEventListener("change", () => { if(!$("#porta").dataset.manual) $("#porta").value = portaPadrao($("#host").value); });
+$("#base").value = cfg.base;
+$("#abaPainel").addEventListener("click", () => mostraAba("painel"));
+$("#abaMonitor").addEventListener("click", () => mostraAba("monitor"));
+$("#logFiltro").addEventListener("input", refiltra);
+$("#logDir").addEventListener("change", refiltra);
+$("#logLimpa").addEventListener("click", () => { $("#log").innerHTML = ""; });
+$("#logPausa").addEventListener("click", e => {
+  pausado = !pausado; e.target.textContent = pausado ? "Retomar" : "Pausar"; e.target.setAttribute("aria-pressed", String(pausado));
+});
+$("#menos").addEventListener("click", () => mudaVasos(cfg.vasos - 1));
+$("#mais").addEventListener("click", () => mudaVasos(cfg.vasos + 1));
+setBroker(false); setEsp(false); ajustaVasos(); connect();
+</script>
+</body>
+</html>
